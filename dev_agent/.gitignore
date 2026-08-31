@@ -10,3 +10,9 @@ env/
 
 # Streamlit Local Config
 .streamlit/config.toml
+
+*.zip
+.env"__pycache__/" 
+"*.py[cod]" 
+__pycache__/
+*.py[cod]
