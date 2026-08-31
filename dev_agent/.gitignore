@@ -1,0 +1,12 @@
+# Environment & Secrets
+.env
+*.env
+
+# Python Cache & Virtual Environments
+__pycache__/
+*.py[cod]
+venv/
+env/
+
+# Streamlit Local Config
+.streamlit/config.toml
