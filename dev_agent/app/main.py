@@ -1,15 +1,20 @@
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
-from pydantic import BaseModel
 from typing import Optional
-from app.agent import run_remediation_agent
+from fastapi import FastAPI, BackgroundTasks, UploadFile, File, Form
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.agent import MODEL_NAME, run_remediation_agent
 
 app = FastAPI(title="Autonomous Cloud Incident Agent")
 
-# app/main.py
-from fastapi import FastAPI
-from app.agent import MODEL_NAME # Import the model variable from agent.py
-
-app = FastAPI()
+# Enable CORS for cross-origin requests from Streamlit frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows calls from your deployed Streamlit frontend
+    allow_credentials=True,
+    allow_methods=["*"],  # Allows GET, POST, OPTIONS, etc.
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def read_root():
@@ -43,5 +48,5 @@ async def handle_incident(
         "status": "ACKNOWLEDGED",
         "alert_id": alert_id,
         "mode": "ASYNCHRONOUS_BACKGROUND_WORKER",
-        "message": "Gemini 3.5 Agent dispatched to resolve incident."
+        "message": "Gemini Agent dispatched to resolve incident."
     }

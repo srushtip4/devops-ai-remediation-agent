@@ -1,17 +1,24 @@
-import streamlit as st
-import requests
+import os
 import time
+import requests
+import streamlit as st
 
 st.set_page_config(page_title="Cloud Incident Agent", layout="wide")
 
 st.title("🚨 Cloud Incident Remediation Center (Gemini 3.5)")
 st.caption("Taskmaster Track | Google GenAI SDK | Cloud Run")
 
+# Get live Cloud Run backend URL from environment or fall back to your deployed backend URL
+DEFAULT_BACKEND_URL = os.getenv(
+    "BACKEND_URL", "https://devops-agent-1071044690621.asia-south1.run.app/"
+)
+DEFAULT_WEBHOOK = f"{DEFAULT_BACKEND_URL.rstrip('/')}/webhook/incident"
+
 col1, col2 = st.columns([1, 1])
 
 with col1:
     st.subheader("1. Trigger Outage Scenario")
-    webhook_url = st.text_input("Cloud Run Webhook Target", "http://localhost:8080/webhook/incident")
+    webhook_url = st.text_input("Cloud Run Webhook Target", DEFAULT_WEBHOOK)
     alert_id = st.text_input("Alert ID", "ALT-9042")
     service_name = st.selectbox("Target Service", ["auth-service", "cache-redis-01", "payment-api"])
     
@@ -35,17 +42,30 @@ with col2:
     terminal_placeholder = st.empty()
 
 if trigger_btn:
+    st.write("DEBUG: Button clicked")
+
     logs_stream = []
-    
+
     def ui_logger(msg: str):
         logs_stream.append(f"[{time.strftime('%H:%M:%S')}] {msg}")
-        terminal_placeholder.code("\n".join(logs_stream), language="bash")
+        terminal_placeholder.code(
+            "\n".join(logs_stream),
+            language="text"
+        )
 
-    ui_logger("⚡ Sending payload to agent endpoint...")
-    
+    ui_logger("⚡ Button clicked successfully")
+
+    ui_logger(f"🔗 Webhook URL: {webhook_url}")
+
     files = {}
+
     if uploaded_file:
-        files["metrics_image"] = (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)
+        ui_logger(f"📎 Uploading file: {uploaded_file.name}")
+        files["metrics_image"] = (
+            uploaded_file.name,
+            uploaded_file.getvalue(),
+            uploaded_file.type
+        )
 
     data = {
         "alert_id": alert_id,
@@ -53,16 +73,43 @@ if trigger_btn:
         "log_data": log_text
     }
 
+    ui_logger("📦 Payload prepared")
+    ui_logger("⚡ Sending POST request...")
+
     try:
-        res = requests.post(webhook_url, data=data, files=files)
+        res = requests.post(
+            webhook_url,
+            data=data,
+            files=files,
+            timeout=60
+        )
+
+        ui_logger(f"📡 HTTP Status: {res.status_code}")
+
         if res.status_code == 200:
-            ui_logger("✅ Webhook HTTP 200 OK. Agent executing in background...")
-            # Import local agent for visual UI streaming display
-            from app.agent import run_remediation_agent
-            img_data = uploaded_file.getvalue() if uploaded_file else None
-            run_remediation_agent(log_text, alert_id, img_data, logger_callback=ui_logger)
-            st.success("🎉 Incident Fully Resolved & Post-Mortem Committed!")
+            ui_logger("✅ Webhook HTTP 200 OK.")
+
+            try:
+                response_json = res.json()
+                ui_logger(
+                    f"📩 Server Response: "
+                    f"{response_json.get('message', 'Dispatched')}"
+                )
+                st.success("🎉 Incident Dispatched!")
+                st.json(response_json)
+
+            except Exception:
+                ui_logger(f"📩 Server Response: {res.text}")
+
         else:
-            ui_logger(f"❌ Error: {res.text}")
+            ui_logger(f"❌ Error HTTP {res.status_code}")
+            ui_logger(f"❌ Response: {res.text}")
+
+    except requests.exceptions.Timeout:
+        ui_logger("❌ Request timed out after 60 seconds")
+
+    except requests.exceptions.RequestException as e:
+        ui_logger(f"❌ Request failed: {str(e)}")
+
     except Exception as e:
-        ui_logger(f"❌ Connection Failed: {str(e)}")
+        ui_logger(f"❌ Unexpected error: {str(e)}")
